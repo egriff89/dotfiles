@@ -3,19 +3,7 @@
 
 return {
   -- Detect tabstop and shiftwidth automatically
-  'tpope/vim-sleuth',
-
-  -- Delete, change, and add surroundings in pairs
-  {
-    'kylechui/nvim-surround',
-    event = 'VeryLazy',
-    config = function()
-      require('nvim-surround').setup()
-    end,
-  },
-
-  -- "gc" to comment visual regions/lines
-  { 'numToStr/Comment.nvim', opts = {} },
+  { 'NMAC427/guess-indent.nvim', opts = {} },
 
   -- Highlight todo, notes, etc in comments
   { 'folke/todo-comments.nvim', event = 'VimEnter', dependencies = { 'nvim-lua/plenary.nvim' }, opts = { signs = false } },
@@ -33,19 +21,16 @@ return {
     },
   },
 
-  -- { -- Add a line showing your open buffers
-  --   'akinsho/bufferline.nvim',
-  --   version = '*',
-  --   dependencies = 'nvim-tree/nvim-web-devicons',
-  --   config = function()
-  --     require('bufferline').setup {}
-  --   end,
-  -- },
-
   { -- Insert opening and closing brackets, parentheses, quotes, etc
-    'windwp/nvim-autopairs',
-    event = 'InsertEnter',
-    config = true,
+    'saghen/blink.pairs',
+    version = '*',
+    dependencies = 'saghen/blink.lib',
+    build = function()
+      require('blink.pairs').download():pwait(60000)
+    end,
+    ---@module 'blink.pairs'
+    ---@type blink.pairs.Config
+    opts = {},
   },
 
   {
@@ -62,8 +47,13 @@ return {
   },
 
   { -- Collection of various small independent plugins/modules
-    'echasnovski/mini.nvim',
+    'nvim-mini/mini.nvim',
     config = function()
+      -- Icons (replaces nvim-web-devicons)
+      local icons = require 'mini.icons'
+      icons.setup()
+      icons.mock_nvim_web_devicons()
+
       -- Better Around/Inside textobjects
       --
       -- Examples:
@@ -80,8 +70,6 @@ return {
       require('mini.surround').setup()
 
       -- Simple and easy statusline.
-      --  You could remove this setup call if you don't like it,
-      --  and try some other statusline plugin
       local statusline = require 'mini.statusline'
       statusline.setup()
 

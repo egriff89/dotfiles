@@ -1,7 +1,7 @@
 return {
   'nvimdev/dashboard-nvim',
   event = 'VimEnter',
-  dependencies = 'nvim-tree/nvim-web-devicons',
+  dependencies = { 'nvim-mini/mini.nvim' },
 
   config = function()
     require('dashboard').setup {

@@ -2,7 +2,7 @@
 return {
   'stevearc/oil.nvim',
   -- Optional dependencies
-  dependencies = { 'nvim-tree/nvim-web-devicons' },
+  dependencies = { 'nvim-mini/mini.nvim' },
 
   config = function()
     require('oil').setup {

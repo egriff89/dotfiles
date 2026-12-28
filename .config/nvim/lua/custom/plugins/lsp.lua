@@ -1,8 +1,9 @@
 ---@param lsp string
 ---@param config table
 local function check_and_enable_lsp(lsp, config)
-  if os.execute('which ' .. lsp) then
-    vim.lsp.config(lsp, config)
+  vim.lsp.config(lsp, config)
+  local bin = (config.cmd and config.cmd[1]) or lsp
+  if vim.fn.executable(bin) == 1 then
     vim.lsp.enable(lsp, true)
   end
 end
@@ -14,16 +15,15 @@ return {
     'neovim/nvim-lspconfig',
     dependencies = {
       -- Automatically install LSPs and related tools to stdpath for neovim
-      'williamboman/mason.nvim',
-      'williamboman/mason-lspconfig.nvim',
+      'mason-org/mason.nvim',
+      'mason-org/mason-lspconfig.nvim',
       'WhoIsSethDaniel/mason-tool-installer.nvim',
+      'saghen/blink.cmp',
 
-      --   -- Useful status updates for LSP.
-      --   -- NOTE: `opts = {}` is the same as calling `require('fidget').setup({})`
+      -- Useful status updates for LSP.
       { 'j-hui/fidget.nvim', opts = {} },
     },
     config = function()
-      require('lazydev').setup {}
       vim.api.nvim_create_autocmd('LspAttach', {
         group = vim.api.nvim_create_augroup('kickstart-lsp-attach', { clear = true }),
         callback = function(event)
@@ -94,25 +94,16 @@ return {
         end,
       })
 
-      -- LSP servers and clients are able to communicate to each other what features they support.
-      --  By default, Neovim doesn't support everything that is in the LSP Specification.
-      --  When you add nvim-cmp, luasnip, etc. Neovim now has *more* capabilities.
-      --  So, we create new capabilities with nvim cmp, and then broadcast that to the servers.
-      local capabilities = vim.lsp.protocol.make_client_capabilities()
-      capabilities = vim.tbl_deep_extend('force', capabilities, require('cmp_nvim_lsp').default_capabilities())
+      -- Broadcast blink.cmp capabilities to all LSP servers
+      local capabilities = require('blink.cmp').get_lsp_capabilities()
+      vim.lsp.config('*', { capabilities = capabilities })
 
-      --  Add any additional override configuration in the following tables. Available keys are:
-      --  - cmd (table): Override the default command used to start the server
-      --  - filetypes (table): Override the default list of associated filetypes for the server
-      --  - capabilities (table): Override fields in capabilities. Can be used to disable certain LSP features.
-      --  - settings (table): Override the default settings passed when initializing the server.
-      --        For example, to see the options for `lua_ls`, you could go to: https://luals.github.io/wiki/settings/
+      --  Add any additional override configuration in the following tables.
       local servers = {
         bashls = {},
         fish_lsp = {},
         gopls = {},
         jsonls = {},
-        -- pylsp = {},
         ruff = {},
         tombi = {},
         pyrefly = {},
@@ -139,15 +130,7 @@ return {
           settings = {
             Lua = {
               runtime = { version = 'LuaJIT' },
-              workspace = {
-                checkThirdParty = false,
-                -- Tells lua_ls where to find all the Lua files that you have loaded
-                -- for your neovim configuration.
-                library = {
-                  '${3rd}/luv/library',
-                  unpack(vim.api.nvim_get_runtime_file('', true)),
-                },
-              },
+              workspace = { checkThirdParty = false },
               completion = {
                 callSnippet = 'Replace',
               },
@@ -156,9 +139,26 @@ return {
         },
       }
 
+      for server_name, server_config in pairs(servers) do
+        if next(server_config) ~= nil then
+          vim.lsp.config(server_name, server_config)
+        end
+      end
+
       -- LSP servers built locally or not installed with Mason
       local servers_local = {
         ocamllsp = {},
+        blood = {
+          cmd = { 'blood', 'lsp' },
+          filetypes = { 'blood' },
+          root_dir = function(bufnr, on_dir)
+            local name = vim.api.nvim_buf_get_name(bufnr)
+            local root = vim.fs.root(name, 'workspace.blood') or vim.fs.root(name, 'package.blood') or vim.fs.root(name, '.git')
+            if root then
+              on_dir(root)
+            end
+          end,
+        },
       }
 
       -- Verify and enable local servers
@@ -180,17 +180,7 @@ return {
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
       require('mason-lspconfig').setup {
-        handlers = {
-          function(server_name)
-            local server = servers[server_name] or {}
-            -- This handles overriding only values explicitly passed
-            -- by the server configuration above. Useful when disabling
-            -- certain features of an LSP (for example, turning off formatting for tsserver)
-            server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            vim.lsp.config(server_name, server)
-            vim.lsp.enable(server_name, true)
-          end,
-        },
+        automatic_enable = true,
       }
     end,
   },
